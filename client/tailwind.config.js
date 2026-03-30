@@ -1,0 +1,80 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          50:  '#fff1f2',
+          100: '#ffe4e6',
+          200: '#fecdd3',
+          300: '#fda4af',
+          400: '#fb7185',
+          500: '#f43f5e',
+          600: '#e11d48',
+          700: '#be123c',
+          800: '#9f1239',
+          900: '#881337',
+          950: '#4c0519',
+        },
+      },
+      fontFamily: {
+        sans:    ['DM Sans', 'system-ui', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+      },
+      animation: {
+        'slide-up':    'slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+        'slide-down':  'slideDown 0.28s cubic-bezier(0.4, 0, 1, 1)',
+        'fade-in':     'fadeIn 0.25s ease-out',
+        'bounce-in':   'bounceIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'pulse-dot':   'pulseDot 1.5s ease-in-out infinite',
+        'shimmer':     'shimmer 2s linear infinite',
+        'glow':        'glow 2s ease-in-out infinite',
+        'float':       'float 3s ease-in-out infinite',
+        'ping-slow':   'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite',
+      },
+      keyframes: {
+        slideUp: {
+          '0%':   { transform: 'translateY(24px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)',    opacity: '1' },
+        },
+        slideDown: {
+          '0%':   { transform: 'translateY(0)',    opacity: '1' },
+          '100%': { transform: 'translateY(24px)', opacity: '0' },
+        },
+        fadeIn: {
+          '0%':   { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        bounceIn: {
+          '0%':   { transform: 'scale(0.85)', opacity: '0' },
+          '100%': { transform: 'scale(1)',    opacity: '1' },
+        },
+        pulseDot: {
+          '0%, 100%': { opacity: '1',   transform: 'scale(1)' },
+          '50%':      { opacity: '0.4', transform: 'scale(0.75)' },
+        },
+        shimmer: {
+          '0%':   { backgroundPosition: '-200% 0' },
+          '100%': { backgroundPosition: '200% 0' },
+        },
+        glow: {
+          '0%, 100%': { boxShadow: '0 0 20px rgba(225, 29, 72, 0.35)' },
+          '50%':      { boxShadow: '0 0 40px rgba(225, 29, 72, 0.6)' },
+        },
+        float: {
+          '0%, 100%': { transform: 'translateY(0px)' },
+          '50%':      { transform: 'translateY(-6px)' },
+        },
+      },
+      backdropBlur: {
+        xs: '2px',
+      },
+    },
+  },
+  plugins: [],
+}
+

@@ -1,0 +1,190 @@
+// Prisma schema — Smart Order (Multi-tenant SaaS)
+// 4-tier roles: SUPER_ADMIN → OWNER → KITCHEN → Customer (no login)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Roles ─────────────────────────────────────────────────────────────────────
+enum Role {
+  SUPER_ADMIN  // Platform developer — controls everything
+  OWNER        // Restaurant owner — manages their restaurant
+  KITCHEN      // Kitchen staff — views/updates orders
+  ADMIN        // Legacy alias for OWNER (backward compat)
+}
+
+// ── Users ─────────────────────────────────────────────────────────────────────
+model User {
+  id               String        @id @default(cuid())
+  name             String
+  email            String        @unique
+  passwordHash     String
+  role             Role          @default(KITCHEN)
+  active           Boolean       @default(true)
+  restaurantId     String?
+  restaurant       Restaurant?   @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  activityLogs     ActivityLog[]
+  lastLoginAt      DateTime?
+  totpSecret       String?
+  totpEnabled      Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+// ── Restaurant ────────────────────────────────────────────────────────────────
+model Restaurant {
+  id               String          @id @default(cuid())
+  name             String
+  address          String?
+  phone            String?
+  logoUrl          String?
+  active           Boolean         @default(true)
+  tableCount       Int?
+  cuisineType      String?
+  openingHours     Json?
+  users            User[]
+  menuItems        MenuItem[]
+  orders           Order[]
+  features         FeatureToggle?
+  announcements    Announcement[]
+  supportTickets   SupportTicket[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+// ── Feature Toggles (per restaurant) ─────────────────────────────────────────
+model FeatureToggle {
+  id             String     @id @default(cuid())
+  restaurantId   String     @unique
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  otpEnabled     Boolean    @default(true)
+  paymentsEnabled Boolean   @default(false)
+  notificationsEnabled Boolean @default(true)
+  updatedAt      DateTime   @updatedAt
+}
+
+// ── Activity Log (audit trail) ────────────────────────────────────────────────
+model ActivityLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action       String   // e.g. "ORDER_STATUS_UPDATE", "USER_CREATED"
+  entity       String?  // e.g. "Order", "User"
+  entityId     String?  // ID of affected record
+  metadata     Json?    // extra context
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+}
+
+// ── Menu Item ─────────────────────────────────────────────────────────────────
+model MenuItem {
+  id           String      @id @default(cuid())
+  name         String
+  description  String?
+  price        Float
+  category     String
+  imageUrl     String?
+  available    Boolean     @default(true)
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orderItems   OrderItem[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+// ── Order ─────────────────────────────────────────────────────────────────────
+model Order {
+  id               String      @id @default(cuid())
+  customerName     String
+  phone            String
+  tableNumber      Int
+  status           OrderStatus @default(PENDING)
+  totalPrice       Float
+  discount         Float       @default(0)   // Percentage e.g. 10 = 10%
+  discountedTotal  Float?                     // Final billed amount after discount
+  estimatedMinutes Int?        @default(15)
+  servedAt         DateTime?                  // Set when status → SERVED (for accurate kitchen timing)
+  restaurantId     String
+  restaurant       Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items            OrderItem[]
+  otp              OTP?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  SERVED
+  CANCELLED
+  PAID
+}
+
+// ── Order Item ────────────────────────────────────────────────────────────────
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  menuItemId String
+  quantity   Int
+  price      Float
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+}
+
+// ── OTP ──────────────────────────────────────────────────────────────────────
+model OTP {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  code      String
+  verified  Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+// ── Announcements (super admin → restaurant owners) ───────────────────────────
+model Announcement {
+  id           String      @id @default(cuid())
+  title        String
+  message      String
+  restaurantId String?     // null = broadcast to all
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdAt    DateTime    @default(now())
+}
+
+// ── Support Tickets (owners → super admin) ────────────────────────────────────
+model SupportTicket {
+  id           String       @id @default(cuid())
+  subject      String
+  message      String
+  status       TicketStatus @default(OPEN)
+  restaurantId String
+  restaurant   Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  reply        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+enum TicketStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+}
+
+// ── Password Reset OTP ────────────────────────────────────────────────────────
+model PasswordResetOtp {
+  id        String   @id @default(cuid())
+  email     String
+  otpHash   String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
